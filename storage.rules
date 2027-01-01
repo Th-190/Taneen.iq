@@ -1,0 +1,67 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Unified safe transition: accepts Firebase Custom Claim (admin == true)
+    // alongside the bootstrapped admin email until migration is verified.
+    // NOTE: Named Enterprise Firestore databases may not support cross-service
+    // firestore.exists() in Storage rules; use Custom Claims via Firebase Admin SDK
+    // to grant Storage access to additional admins listed in /admins/{uid}.
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.admin == true ||
+        request.auth.token.email == 'takehikmat0@gmail.com'
+      );
+    }
+
+    function isAllowedImageName(fileName) {
+      return fileName.matches('^[a-z0-9][a-z0-9._-]{3,155}\\.(jpg|jpeg|png|webp)$')
+        && !fileName.matches('.*\\.\\..*');
+    }
+
+    function matchesExtensionAndContentType(fileName, contentType) {
+      return (contentType == 'image/jpeg' && fileName.matches('.*\\.(jpg|jpeg)$'))
+        || (contentType == 'image/png' && fileName.matches('.*\\.png$'))
+        || (contentType == 'image/webp' && fileName.matches('.*\\.webp$'));
+    }
+
+    function isValidImageUpload(fileName) {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType in ['image/jpeg', 'image/png', 'image/webp']
+        && matchesExtensionAndContentType(fileName, request.resource.contentType);
+    }
+
+    // Published public images: individual file fetch is public; listing is admin-only.
+    // Unique immutable filenames prevent accidental overwrites.
+    match /media/public/{fileName} {
+      allow get: if isAllowedImageName(fileName);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isAllowedImageName(fileName) && isValidImageUpload(fileName);
+      allow update: if false;
+      allow delete: if isAdmin() && isAllowedImageName(fileName);
+    }
+
+    // Private/draft images: strictly admin-only for read, create, and delete.
+    match /media/drafts/{fileName} {
+      allow read: if isAdmin() && isAllowedImageName(fileName);
+      allow create: if isAdmin() && isAllowedImageName(fileName) && isValidImageUpload(fileName);
+      allow update: if false;
+      allow delete: if isAdmin() && isAllowedImageName(fileName);
+    }
+  }
+}

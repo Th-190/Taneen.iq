@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+:root {
+  --taneen-yellow: #FCBD00;
+  --taneen-yellow-hover: #E5AC00;
+  --taneen-yellow-soft: #FFF8DC;
+  --taneen-ink: #1D1D1D;
+  --taneen-ink-muted: #4A4A4A;
+  --taneen-paper: #FFFFFF;
+  --taneen-stone: #FAF9F5;
+  --taneen-border: #E5E5E0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--taneen-paper);
+    color: var(--taneen-ink);
+  }
+
+  /* Arabic Typography — matching official rounded geometric brand identity */
+  html[lang="ar"],
+  html[lang="ar"] body {
+    font-family: "Readex Pro", "Baloo Bhaijaan 2", "Noto Sans Arabic", system-ui, sans-serif;
+  }
+
+  html[lang="ar"] .font-editorial {
+    font-family: "Baloo Bhaijaan 2", "Readex Pro", "Noto Sans Arabic", system-ui, sans-serif;
+    letter-spacing: -0.01em;
+  }
+
+  /* Kurdish Typography (Full Arabic-script Kurdish character support) */
+  html[lang="ku"],
+  html[lang="ku"] body {
+    font-family: "Readex Pro", "Noto Sans Arabic", "Baloo Bhaijaan 2", system-ui, sans-serif;
+  }
+
+  html[lang="ku"] .font-editorial {
+    font-family: "Noto Sans Arabic", "Readex Pro", system-ui, sans-serif;
+  }
+
+  /* English Typography */
+  html[lang="en"],
+  html[lang="en"] body {
+    font-family: "Inter", system-ui, sans-serif;
+  }
+
+  html[lang="en"] .font-editorial {
+    font-family: "Playfair Display", Georgia, serif;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1D1D1D;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Signature rounded card frame matching the official TANEEN visual guide */
+.taneen-card {
+  border: 2px solid #1D1D1D;
+  border-radius: 1.25rem;
+}
+
+.taneen-pill {
+  border-radius: 9999px;
+}
+
+/* Dotted bee flight path motif from official slides */
+.taneen-flight-line {
+  border-bottom: 3px dotted #1D1D1D;
+}

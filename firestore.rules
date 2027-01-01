@@ -1,0 +1,436 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdminClaim() {
+      return isVerified() && request.auth.token.admin == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'takehikmat0@gmail.com';
+    }
+
+    function isAdmin() {
+      return isAdminClaim() || isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isNonBlankString(val, minLen, maxLen) {
+      return isBoundedString(val, minLen, maxLen) && val.matches('.*\\S.*');
+    }
+
+    function isValidEmail(val) {
+      return isBoundedString(val, 5, 200) && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidOptionalHttpsUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 ||
+        val.matches('^https://.*')
+      );
+    }
+
+    function isValidStorageDownloadUrl(val) {
+      return isBoundedString(val, 20, 1000) && (
+        val.matches('^https://firebasestorage\\.googleapis\\.com/v0/b/fleet-ability-94flp\\.firebasestorage\\.app/o/.*') ||
+        val.matches('^https://fleet-ability-94flp\\.firebasestorage\\.app/.*')
+      );
+    }
+
+    function isValidStringItemAt(list, idx, minLen, maxLen) {
+      return list.size() <= idx || (list[idx] is string && list[idx].size() >= minLen && list[idx].size() <= maxLen);
+    }
+
+    function isValidStringList10(list, minLen, maxLen) {
+      return list is list
+        && list.size() <= 10
+        && isValidStringItemAt(list, 0, minLen, maxLen)
+        && isValidStringItemAt(list, 1, minLen, maxLen)
+        && isValidStringItemAt(list, 2, minLen, maxLen)
+        && isValidStringItemAt(list, 3, minLen, maxLen)
+        && isValidStringItemAt(list, 4, minLen, maxLen)
+        && isValidStringItemAt(list, 5, minLen, maxLen)
+        && isValidStringItemAt(list, 6, minLen, maxLen)
+        && isValidStringItemAt(list, 7, minLen, maxLen)
+        && isValidStringItemAt(list, 8, minLen, maxLen)
+        && isValidStringItemAt(list, 9, minLen, maxLen);
+    }
+
+    function isValidStringList12(list, minLen, maxLen) {
+      return list is list
+        && list.size() <= 12
+        && isValidStringItemAt(list, 0, minLen, maxLen)
+        && isValidStringItemAt(list, 1, minLen, maxLen)
+        && isValidStringItemAt(list, 2, minLen, maxLen)
+        && isValidStringItemAt(list, 3, minLen, maxLen)
+        && isValidStringItemAt(list, 4, minLen, maxLen)
+        && isValidStringItemAt(list, 5, minLen, maxLen)
+        && isValidStringItemAt(list, 6, minLen, maxLen)
+        && isValidStringItemAt(list, 7, minLen, maxLen)
+        && isValidStringItemAt(list, 8, minLen, maxLen)
+        && isValidStringItemAt(list, 9, minLen, maxLen)
+        && isValidStringItemAt(list, 10, minLen, maxLen)
+        && isValidStringItemAt(list, 11, minLen, maxLen);
+    }
+
+    function isValidProductSection(s) {
+      return s is map
+        && s.keys().hasAll(['heading', 'body'])
+        && s.keys().hasOnly(['heading', 'body'])
+        && isBoundedString(s.heading, 1, 200)
+        && isBoundedString(s.body, 0, 5000);
+    }
+
+    function isValidProductSectionAt(list, idx) {
+      return list.size() <= idx || isValidProductSection(list[idx]);
+    }
+
+    function isValidProductSections(list) {
+      return list is list
+        && list.size() <= 12
+        && isValidProductSectionAt(list, 0)
+        && isValidProductSectionAt(list, 1)
+        && isValidProductSectionAt(list, 2)
+        && isValidProductSectionAt(list, 3)
+        && isValidProductSectionAt(list, 4)
+        && isValidProductSectionAt(list, 5)
+        && isValidProductSectionAt(list, 6)
+        && isValidProductSectionAt(list, 7)
+        && isValidProductSectionAt(list, 8)
+        && isValidProductSectionAt(list, 9)
+        && isValidProductSectionAt(list, 10)
+        && isValidProductSectionAt(list, 11);
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isValidSlug(val, maxLen) {
+      return isBoundedString(val, 2, maxLen) && val.matches('^[a-z0-9-]+$');
+    }
+
+    function isValidOptionalUrl(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 ||
+        val.matches('^https://.*') ||
+        val.matches('^/src/assets/.*')
+      );
+    }
+
+    function isValidArticleTranslation(t) {
+      return t is map
+        && t.keys().hasAll(['title', 'excerpt', 'content', 'status', 'seoTitle', 'seoDescription', 'altText'])
+        && t.keys().hasOnly(['title', 'excerpt', 'content', 'status', 'seoTitle', 'seoDescription', 'altText'])
+        && isBoundedString(t.title, 0, 200)
+        && isBoundedString(t.excerpt, 0, 600)
+        && isBoundedString(t.content, 0, 50000)
+        && (t.status == 'draft' || t.status == 'published')
+        && isBoundedString(t.seoTitle, 0, 120)
+        && isBoundedString(t.seoDescription, 0, 300)
+        && isBoundedString(t.altText, 0, 200);
+    }
+
+    function isValidProductTranslation(t) {
+      return t is map
+        && t.keys().hasAll(['name', 'subtitle', 'summary', 'sections', 'scientificNote'])
+        && t.keys().hasOnly(['name', 'subtitle', 'summary', 'sections', 'scientificNote'])
+        && isBoundedString(t.name, 1, 150)
+        && isBoundedString(t.subtitle, 0, 250)
+        && isBoundedString(t.summary, 0, 1000)
+        && isValidProductSections(t.sections)
+        && isBoundedString(t.scientificNote, 0, 1000);
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['slug', 'nameAr', 'nameKu', 'nameEn', 'descriptionAr', 'descriptionKu', 'descriptionEn', 'order', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'nameAr', 'nameKu', 'nameEn', 'descriptionAr', 'descriptionKu', 'descriptionEn', 'order', 'createdAt', 'updatedAt'])
+        && isValidSlug(data.slug, 80)
+        && isBoundedString(data.nameAr, 1, 120)
+        && isBoundedString(data.nameKu, 1, 120)
+        && isBoundedString(data.nameEn, 1, 120)
+        && isBoundedString(data.descriptionAr, 0, 400)
+        && isBoundedString(data.descriptionKu, 0, 400)
+        && isBoundedString(data.descriptionEn, 0, 400)
+        && data.order is number
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSource(data) {
+      return data.keys().hasAll(['title', 'organization', 'url', 'publishedDate', 'notes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'organization', 'url', 'publishedDate', 'notes', 'createdAt', 'updatedAt'])
+        && isBoundedString(data.title, 2, 300)
+        && isBoundedString(data.organization, 2, 200)
+        && isBoundedString(data.url, 8, 500)
+        && data.url.matches('^https://.*')
+        && isBoundedString(data.publishedDate, 0, 40)
+        && isBoundedString(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['slug', 'categoryId', 'coverImage', 'sourceIds', 'isPublished', 'featured', 'authorUid', 'ar', 'ku', 'en', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'categoryId', 'coverImage', 'sourceIds', 'isPublished', 'featured', 'authorUid', 'ar', 'ku', 'en', 'createdAt', 'updatedAt'])
+        && isValidSlug(data.slug, 120)
+        && isValidId(data.categoryId)
+        && isValidOptionalUrl(data.coverImage, 500)
+        && isValidStringList10(data.sourceIds, 1, 128)
+        && data.isPublished is bool
+        && data.featured is bool
+        && isBoundedString(data.authorUid, 1, 128)
+        && isValidArticleTranslation(data.ar)
+        && isValidArticleTranslation(data.ku)
+        && isValidArticleTranslation(data.en)
+        && (data.isPublished == false || data.ar.status == 'published' || data.ku.status == 'published' || data.en.status == 'published')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaItem(data) {
+      return data.keys().hasAll(['title', 'description', 'categoryId', 'language', 'mediaType', 'youtubeUrl', 'thumbnailUrl', 'isPublished', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'description', 'categoryId', 'language', 'mediaType', 'youtubeUrl', 'thumbnailUrl', 'isPublished', 'createdAt', 'updatedAt'])
+        && isBoundedString(data.title, 2, 200)
+        && isBoundedString(data.description, 0, 1000)
+        && isValidId(data.categoryId)
+        && (data.language == 'ar' || data.language == 'ku' || data.language == 'en' || data.language == 'all')
+        && (data.mediaType == 'video' || data.mediaType == 'reel' || data.mediaType == 'interview' || data.mediaType == 'infographic')
+        && isValidOptionalHttpsUrl(data.youtubeUrl, 500)
+        && isValidOptionalUrl(data.thumbnailUrl, 500)
+        && data.isPublished is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMediaAsset(data) {
+      return data.keys().hasAll(['name', 'fileName', 'storagePath', 'url', 'altText', 'contentType', 'sizeBytes', 'width', 'height', 'visibility', 'uploadedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'fileName', 'storagePath', 'url', 'altText', 'contentType', 'sizeBytes', 'width', 'height', 'visibility', 'uploadedByUid', 'createdAt', 'updatedAt'])
+        && isBoundedString(data.name, 1, 150)
+        && isBoundedString(data.fileName, 5, 160)
+        && data.fileName.matches('^[a-z0-9][a-z0-9._-]*\\.(jpg|jpeg|png|webp)$')
+        && !data.fileName.matches('.*\\.\\..*')
+        && (data.visibility == 'public' || data.visibility == 'draft')
+        && isBoundedString(data.storagePath, 10, 200)
+        && (
+          (data.visibility == 'public' && data.storagePath == 'media/public/' + data.fileName) ||
+          (data.visibility == 'draft' && data.storagePath == 'media/drafts/' + data.fileName)
+        )
+        && (
+          (data.visibility == 'public' && isValidStorageDownloadUrl(data.url)) ||
+          (data.visibility == 'draft' && (data.url == '' || isValidStorageDownloadUrl(data.url)))
+        )
+        && isBoundedString(data.altText, 0, 250)
+        && (data.contentType == 'image/jpeg' || data.contentType == 'image/png' || data.contentType == 'image/webp')
+        && data.sizeBytes is number
+        && data.sizeBytes > 0
+        && data.sizeBytes <= 5242880
+        && data.width is number
+        && data.width > 0
+        && data.width <= 10000
+        && data.height is number
+        && data.height > 0
+        && data.height <= 10000
+        && isBoundedString(data.uploadedByUid, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEncyclopediaEntry(data) {
+      return data.keys().hasAll(['slug', 'domain', 'sectionKey', 'categoryId', 'locale', 'title', 'description', 'content', 'coverImage', 'facts', 'isMyth', 'verdict', 'sourceIds', 'sourceLabel', 'sourceUrl', 'order', 'status', 'isPublished', 'authorUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'domain', 'sectionKey', 'categoryId', 'locale', 'title', 'description', 'content', 'coverImage', 'facts', 'isMyth', 'verdict', 'sourceIds', 'sourceLabel', 'sourceUrl', 'order', 'status', 'isPublished', 'authorUid', 'createdAt', 'updatedAt'])
+        && isValidSlug(data.slug, 120)
+        && (data.domain == 'bee-world' || data.domain == 'iraqi-honey' || data.domain == 'pollination' || data.domain == 'knowledge')
+        && isValidSlug(data.sectionKey, 60)
+        && isValidId(data.categoryId)
+        && (data.locale == 'ar' || data.locale == 'ku' || data.locale == 'en')
+        && isBoundedString(data.title, 1, 200)
+        && isBoundedString(data.description, 0, 800)
+        && isBoundedString(data.content, 0, 25000)
+        && isValidOptionalUrl(data.coverImage, 500)
+        && isValidStringList12(data.facts, 1, 500)
+        && data.isMyth is bool
+        && isBoundedString(data.verdict, 0, 120)
+        && isValidStringList10(data.sourceIds, 1, 128)
+        && isBoundedString(data.sourceLabel, 0, 200)
+        && isValidOptionalHttpsUrl(data.sourceUrl, 500)
+        && data.order is number
+        && (data.status == 'draft' || data.status == 'published')
+        && data.isPublished is bool
+        && data.isPublished == (data.status == 'published')
+        && (data.isPublished == false || (data.title.size() >= 2 && data.description.size() >= 1 && data.content.size() >= 5))
+        && isBoundedString(data.authorUid, 1, 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll(['slug', 'order', 'coverImage', 'isPublished', 'ar', 'ku', 'en', 'updatedAt'])
+        && data.keys().hasOnly(['slug', 'order', 'coverImage', 'isPublished', 'ar', 'ku', 'en', 'updatedAt'])
+        && isValidSlug(data.slug, 80)
+        && data.order is number
+        && isValidOptionalUrl(data.coverImage, 500)
+        && data.isPublished is bool
+        && isValidProductTranslation(data.ar)
+        && isValidProductTranslation(data.ku)
+        && isValidProductTranslation(data.en)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHomeSettings(data) {
+      return data.keys().hasAll(['heroTitleAr', 'heroTitleKu', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleKu', 'heroSubtitleEn', 'heroImage', 'iraqiHoneyImage', 'pollinationImage', 'sectionOrder', 'updatedAt'])
+        && data.keys().hasOnly(['heroTitleAr', 'heroTitleKu', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleKu', 'heroSubtitleEn', 'heroImage', 'iraqiHoneyImage', 'pollinationImage', 'sectionOrder', 'updatedAt'])
+        && isBoundedString(data.heroTitleAr, 1, 200)
+        && isBoundedString(data.heroTitleKu, 1, 200)
+        && isBoundedString(data.heroTitleEn, 1, 200)
+        && isBoundedString(data.heroSubtitleAr, 0, 500)
+        && isBoundedString(data.heroSubtitleKu, 0, 500)
+        && isBoundedString(data.heroSubtitleEn, 0, 500)
+        && isValidOptionalUrl(data.heroImage, 500)
+        && isValidOptionalUrl(data.iraqiHoneyImage, 500)
+        && isValidOptionalUrl(data.pollinationImage, 500)
+        && isValidStringList10(data.sectionOrder, 1, 60)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'collaborationType', 'locale', 'status', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'subject', 'message', 'collaborationType', 'locale', 'status', 'createdAt'])
+        && isNonBlankString(data.name, 2, 150)
+        && isValidEmail(data.email)
+        && isNonBlankString(data.subject, 2, 200)
+        && isNonBlankString(data.message, 10, 3000)
+        && (data.collaborationType == 'general' || data.collaborationType == 'beekeeper' || data.collaborationType == 'researcher' || data.collaborationType == 'agriculture' || data.collaborationType == 'education' || data.collaborationType == 'media')
+        && (data.locale == 'ar' || data.locale == 'ku' || data.locale == 'en')
+        && (data.status == 'new' || data.status == 'reviewed')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt'])
+        && data.keys().hasOnly(['email', 'role', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.role == 'admin'
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // Admins registry: only bootstrapped admin or existing admins can manage
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isAdmin() || (isVerified() && request.auth.uid == adminUid));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminUid) && isBootstrappedAdmin() && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminUid) && isBootstrappedAdmin();
+    }
+
+    // Public Categories
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isAdmin() && isValidCategory(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'nameAr', 'nameKu', 'nameEn', 'descriptionAr', 'descriptionKu', 'descriptionEn', 'order', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isAdmin();
+    }
+
+    // Scientific Sources
+    match /sources/{sourceId} {
+      allow get: if isValidId(sourceId);
+      allow list: if true;
+      allow create: if isValidId(sourceId) && isAdmin() && isValidSource(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(sourceId) && isAdmin() && isValidSource(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'organization', 'url', 'publishedDate', 'notes', 'updatedAt']);
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+
+    // Multilingual Articles
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(articleId) && isAdmin() && isValidArticle(incoming()) && incoming().authorUid == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(articleId) && isAdmin() && isValidArticle(incoming()) && incoming().authorUid == existing().authorUid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'categoryId', 'coverImage', 'sourceIds', 'isPublished', 'featured', 'ar', 'ku', 'en', 'updatedAt']);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    // TANEEN Media Library (YouTube links & metadata)
+    match /videos/{videoId} {
+      allow get: if isValidId(videoId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(videoId) && isAdmin() && isValidMediaItem(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(videoId) && isAdmin() && isValidMediaItem(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'categoryId', 'language', 'mediaType', 'youtubeUrl', 'thumbnailUrl', 'isPublished', 'updatedAt']);
+      allow delete: if isValidId(videoId) && isAdmin();
+    }
+
+    // Uploaded Media Assets metadata (linked to Firebase Storage objects)
+    match /mediaAssets/{assetId} {
+      allow get: if isValidId(assetId) && (existing().visibility == 'public' || isAdmin());
+      allow list: if existing().visibility == 'public' || isAdmin();
+      allow create: if isValidId(assetId) && isAdmin() && isValidMediaAsset(incoming()) && incoming().uploadedByUid == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(assetId) && isAdmin() && isValidMediaAsset(incoming()) && incoming().uploadedByUid == existing().uploadedByUid && incoming().fileName == existing().fileName && incoming().storagePath == existing().storagePath && incoming().url == existing().url && incoming().contentType == existing().contentType && incoming().sizeBytes == existing().sizeBytes && incoming().width == existing().width && incoming().height == existing().height && incoming().visibility == existing().visibility && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'altText', 'updatedAt']);
+      allow delete: if isValidId(assetId) && isAdmin();
+    }
+
+    // Scientific Encyclopedia Entries (Bee World, Iraqi Honey, Pollination, Knowledge)
+    match /encyclopediaEntries/{entryId} {
+      allow get: if isValidId(entryId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(entryId) && isAdmin() && isValidEncyclopediaEntry(incoming()) && incoming().authorUid == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidId(entryId) && isAdmin() && isValidEncyclopediaEntry(incoming()) && incoming().authorUid == existing().authorUid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'domain', 'sectionKey', 'categoryId', 'locale', 'title', 'description', 'content', 'coverImage', 'facts', 'isMyth', 'verdict', 'sourceIds', 'sourceLabel', 'sourceUrl', 'order', 'status', 'isPublished', 'updatedAt']);
+      allow delete: if isValidId(entryId) && isAdmin();
+    }
+
+    // Bee Products Encyclopedia Overrides
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId) && isAdmin() && isValidProduct(incoming()) && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['slug', 'order', 'coverImage', 'isPublished', 'ar', 'ku', 'en', 'updatedAt']);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    // Home Page Settings
+    match /siteSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'home';
+      allow list: if false;
+      allow create: if isValidId(settingId) && settingId == 'home' && isAdmin() && isValidHomeSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && settingId == 'home' && isAdmin() && isValidHomeSettings(incoming()) && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['heroTitleAr', 'heroTitleKu', 'heroTitleEn', 'heroSubtitleAr', 'heroSubtitleKu', 'heroSubtitleEn', 'heroImage', 'iraqiHoneyImage', 'pollinationImage', 'sectionOrder', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Contact Us Submissions (PII Isolated: public create, admin-only read/manage)
+    match /contactMessages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) && incoming().status == 'new' && incoming().createdAt == request.time;
+      allow update: if isValidId(messageId) && isAdmin() && isValidContactMessage(incoming()) && incoming().createdAt == existing().createdAt && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+  }
+}

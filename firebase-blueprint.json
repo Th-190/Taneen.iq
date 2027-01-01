@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized platform administrator allowed to manage TANEEN content.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Editorial category for articles and media items across Arabic, Kurdish, and English.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^[a-z0-9-]+$"
+        },
+        "nameAr": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameKu": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "nameEn": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "descriptionAr": { "type": "string", "maxLength": 400 },
+        "descriptionKu": { "type": "string", "maxLength": 400 },
+        "descriptionEn": { "type": "string", "maxLength": 400 },
+        "order": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "nameAr", "nameKu", "nameEn", "order", "createdAt", "updatedAt"]
+    },
+    "ScientificSource": {
+      "title": "ScientificSource",
+      "description": "Verifiable scientific reference or institutional publication linked to articles.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "organization": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 500 },
+        "publishedDate": { "type": "string", "maxLength": 40 },
+        "notes": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "organization", "url", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Multilingual scientific and educational article with independent status per language.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9-]+$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "sourceIds": { "type": "array", "description": "Up to 10 linked scientific source IDs." },
+        "isPublished": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ar": { "type": "object" },
+        "ku": { "type": "object" },
+        "en": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "categoryId", "isPublished", "featured", "authorUid", "ar", "ku", "en", "createdAt", "updatedAt"]
+    },
+    "MediaItem": {
+      "title": "MediaItem",
+      "description": "YouTube-embedded educational video, reel, interview, or infographic metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "language": { "type": "string", "enum": ["ar", "ku", "en", "all"] },
+        "mediaType": { "type": "string", "enum": ["video", "reel", "interview", "infographic"] },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "categoryId", "language", "mediaType", "isPublished", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Metadata record for an uploaded image stored in Firebase Storage.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "fileName": { "type": "string", "minLength": 5, "maxLength": 160, "pattern": "^[a-z0-9][a-z0-9._-]*\\.(jpg|jpeg|png|webp)$" },
+        "storagePath": { "type": "string", "minLength": 10, "maxLength": 200 },
+        "url": { "type": "string", "minLength": 12, "maxLength": 1000 },
+        "altText": { "type": "string", "maxLength": 250 },
+        "contentType": { "type": "string", "enum": ["image/jpeg", "image/png", "image/webp"] },
+        "sizeBytes": { "type": "number" },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "visibility": { "type": "string", "enum": ["public", "draft"] },
+        "uploadedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "fileName", "storagePath", "url", "altText", "contentType", "sizeBytes", "width", "height", "visibility", "uploadedByUid", "createdAt", "updatedAt"]
+    },
+    "EncyclopediaEntry": {
+      "title": "EncyclopediaEntry",
+      "description": "Scientific encyclopedia entry for Bee World, Iraqi Honey, Pollination, or Knowledge sections in a single language.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9-]+$" },
+        "domain": { "type": "string", "enum": ["bee-world", "iraqi-honey", "pollination", "knowledge"] },
+        "sectionKey": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9-]+$" },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "locale": { "type": "string", "enum": ["ar", "ku", "en"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 800 },
+        "content": { "type": "string", "maxLength": 25000 },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "facts": { "type": "array", "description": "Up to 12 concise scientific bullet facts." },
+        "isMyth": { "type": "boolean" },
+        "verdict": { "type": "string", "maxLength": 120 },
+        "sourceIds": { "type": "array", "description": "Up to 10 linked scientific source IDs." },
+        "sourceLabel": { "type": "string", "maxLength": 200 },
+        "sourceUrl": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "isPublished": { "type": "boolean" },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "domain", "sectionKey", "categoryId", "locale", "title", "description", "content", "coverImage", "facts", "isMyth", "verdict", "sourceIds", "sourceLabel", "sourceUrl", "order", "status", "isPublished", "authorUid", "createdAt", "updatedAt"]
+    },
+    "BeeProductDoc": {
+      "title": "BeeProductDoc",
+      "description": "Admin-managed multilingual bee product encyclopedia entry.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 80, "pattern": "^[a-z0-9-]+$" },
+        "order": { "type": "number" },
+        "coverImage": { "type": "string", "maxLength": 500 },
+        "isPublished": { "type": "boolean" },
+        "ar": { "type": "object" },
+        "ku": { "type": "object" },
+        "en": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "order", "isPublished", "ar", "ku", "en", "updatedAt"]
+    },
+    "HomeSettings": {
+      "title": "HomeSettings",
+      "description": "Admin-managed Home page hero text, imagery, and section ordering.",
+      "type": "object",
+      "properties": {
+        "heroTitleAr": { "type": "string", "maxLength": 200 },
+        "heroTitleKu": { "type": "string", "maxLength": 200 },
+        "heroTitleEn": { "type": "string", "maxLength": 200 },
+        "heroSubtitleAr": { "type": "string", "maxLength": 500 },
+        "heroSubtitleKu": { "type": "string", "maxLength": 500 },
+        "heroSubtitleEn": { "type": "string", "maxLength": 500 },
+        "heroImage": { "type": "string", "maxLength": 500 },
+        "iraqiHoneyImage": { "type": "string", "maxLength": 500 },
+        "pollinationImage": { "type": "string", "maxLength": 500 },
+        "sectionOrder": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heroTitleAr", "heroTitleKu", "heroTitleEn", "heroSubtitleAr", "heroSubtitleKu", "heroSubtitleEn", "sectionOrder", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Incoming inquiry submitted via the Contact Us page (PII protected: admin-read only).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 150 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "collaborationType": { "type": "string", "enum": ["general", "beekeeper", "researcher", "agriculture", "education", "media"] },
+        "locale": { "type": "string", "enum": ["ar", "ku", "en"] },
+        "status": { "type": "string", "enum": ["new", "reviewed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "subject", "message", "collaborationType", "locale", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin role registry."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Public content categories; admin-writable."
+    },
+    "/sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/ScientificSource" },
+      "description": "Verifiable scientific sources; public readable, admin-writable."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Multilingual articles; public reads published only, admin full access."
+    },
+    "/videos/{videoId}": {
+      "schema": { "$ref": "#/entities/MediaItem" },
+      "description": "YouTube-linked media library items; public reads published only, admin full access."
+    },
+    "/mediaAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Uploaded image metadata linked to Firebase Storage objects; public reads public assets only, admin full access."
+    },
+    "/encyclopediaEntries/{entryId}": {
+      "schema": { "$ref": "#/entities/EncyclopediaEntry" },
+      "description": "Multilingual scientific encyclopedia entries; public reads published only, admin full access."
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/BeeProductDoc" },
+      "description": "Editable bee product encyclopedia entries."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/HomeSettings" },
+      "description": "Global Home page settings document."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form PII submissions; public create with strict validation, admin-only read/manage."
+    }
+  }
+}
